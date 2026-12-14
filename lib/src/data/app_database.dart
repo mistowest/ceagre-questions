@@ -23,13 +23,13 @@ class QuizQuestion {
     required this.id,
     required this.prompt,
     required this.options,
-    required this.correctOptionIndex,
+    this.correctOptionIndex,
   });
 
   final int id;
   final String prompt;
   final List<QuestionOption> options;
-  final int correctOptionIndex;
+  final int? correctOptionIndex;
 }
 
 class ParticipantResult {
@@ -91,7 +91,7 @@ class AppDatabase {
     return AppDatabase._(database);
   }
 
-  Future<List<QuizQuestion>> loadQuestions() async {
+  Future<List<QuizQuestion>> loadQuestions({bool includeCorrectAnswer = false}) async {
     final quizzes = await _db.query('questionnaires', columns: ['id'], where: 'is_active = 1', limit: 1);
     if (quizzes.isEmpty) {
       return [];
@@ -114,7 +114,9 @@ class AppDatabase {
                   text: option['label'] as String,
                 ))
             .toList(),
-        correctOptionIndex: options.indexWhere((option) => option['is_correct'] == 1),
+        correctOptionIndex: includeCorrectAnswer
+            ? options.indexWhere((option) => option['is_correct'] == 1)
+            : null,
       ));
     }
     return questions;
