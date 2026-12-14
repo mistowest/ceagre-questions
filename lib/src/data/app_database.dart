@@ -131,6 +131,14 @@ class AppDatabase {
       if (quizzes.isEmpty) {
         throw StateError('Nenhum questionário ativo foi encontrado.');
       }
+      final current = await txn.query(
+        'questions',
+        where: 'questionnaire_id = ?',
+        whereArgs: [quizzes.first['id']],
+      );
+      if (current.length >= 4) {
+        throw StateError('O questionário pode ter no máximo 4 perguntas.');
+      }
       final questionId = await txn.insert('questions', {
         'questionnaire_id': quizzes.first['id'],
         'prompt': prompt.trim(),
@@ -146,6 +154,148 @@ class AppDatabase {
     });
   }
 
+
+  Future<int> _cloneActiveQuestionnaire(Transaction txn) async {
+    final quizzes = await txn.query(
+      'questionnaires',
+      where: 'is_active = 1',
+      limit: 1,
+    );
+    if (quizzes.isEmpty) {
+      throw StateError('Nenhum questionário ativo foi encontrado.');
+    }
+    final oldQuizId = quizzes.first['id'] as int;
+    final newQuizId = await txn.insert('questionnaires', {
+      'title': quizzes.first['title'],
+      'is_active': 1,
+    });
+    await txn.update(
+      'questionnaires',
+      {'is_active': 0},
+      where: 'id = ?',
+      whereArgs: [oldQuizId],
+    );
+    final questions = await txn.query(
+      'questions',
+      where: 'questionnaire_id = ?',
+      whereArgs: [oldQuizId],
+      orderBy: 'position ASC, id ASC',
+    );
+    for (final question in questions) {
+      final newQuestionId = await txn.insert('questions', {
+        'questionnaire_id': newQuizId,
+        'prompt': question['prompt'],
+        'position': question['position'],
+      });
+      final options = await txn.query(
+        'options',
+        where: 'question_id = ?',
+        whereArgs: [question['id']],
+        orderBy: 'id ASC',
+      );
+      for (final option in options) {
+        await txn.insert('options', {
+          'question_id': newQuestionId,
+          'label': option['label'],
+          'is_correct': option['is_correct'],
+        });
+      }
+    }
+    return newQuizId;
+  }
+
+  Future<void> updateQuestion({
+    required int questionId,
+    required String prompt,
+    required List<String> options,
+    required int correctIndex,
+  }) async {
+    await _db.transaction((txn) async {
+      final newQuizId = await _cloneActiveQuestionnaire(txn);
+      final original = await txn.query(
+        'questions',
+        columns: ['position'],
+        where: 'id = ?',
+        whereArgs: [questionId],
+        limit: 1,
+      );
+      if (original.isEmpty) {
+        throw StateError('A pergunta selecionada não foi encontrada.');
+      }
+      final cloned = await txn.query(
+        'questions',
+        columns: ['id'],
+        where: 'questionnaire_id = ? AND position = ?',
+        whereArgs: [newQuizId, original.first['position']],
+        limit: 1,
+      );
+      if (cloned.isEmpty) {
+        throw StateError('Não foi possível localizar a versão editável da pergunta.');
+      }
+      final newQuestionId = cloned.first['id'] as int;
+      await txn.update(
+        'questions',
+        {'prompt': prompt.trim()},
+        where: 'id = ?',
+        whereArgs: [newQuestionId],
+      );
+      await txn.delete('options', where: 'question_id = ?', whereArgs: [newQuestionId]);
+      for (var i = 0; i < options.length; i++) {
+        await txn.insert('options', {
+          'question_id': newQuestionId,
+          'label': options[i].trim(),
+          'is_correct': i == correctIndex ? 1 : 0,
+        });
+      }
+    });
+  }
+
+  Future<void> deleteQuestion(int questionId) async {
+    await _db.transaction((txn) async {
+      final quizzes = await txn.query(
+        'questionnaires',
+        columns: ['id'],
+        where: 'is_active = 1',
+        limit: 1,
+      );
+      if (quizzes.isEmpty) {
+        throw StateError('Nenhum questionário ativo foi encontrado.');
+      }
+      final count = await txn.query(
+        'questions',
+        columns: ['id'],
+        where: 'questionnaire_id = ?',
+        whereArgs: [quizzes.first['id']],
+      );
+      if (count.length <= 2) {
+        throw StateError('O questionário precisa manter pelo menos 2 perguntas.');
+      }
+      final original = await txn.query(
+        'questions',
+        columns: ['position'],
+        where: 'id = ?',
+        whereArgs: [questionId],
+        limit: 1,
+      );
+      if (original.isEmpty) {
+        throw StateError('A pergunta selecionada não foi encontrada.');
+      }
+      final newQuizId = await _cloneActiveQuestionnaire(txn);
+      final cloned = await txn.query(
+        'questions',
+        columns: ['id'],
+        where: 'questionnaire_id = ? AND position = ?',
+        whereArgs: [newQuizId, original.first['position']],
+        limit: 1,
+      );
+      if (cloned.isEmpty) {
+        throw StateError('Não foi possível localizar a pergunta para remoção.');
+      }
+      final newQuestionId = cloned.first['id'] as int;
+      await txn.delete('options', where: 'question_id = ?', whereArgs: [newQuestionId]);
+      await txn.delete('questions', where: 'id = ?', whereArgs: [newQuestionId]);
+    });
+  }
 
   Future<String> exportQuestionsJson() async {
     final quizzes = await _db.query('questionnaires', where: 'is_active = 1', limit: 1);
@@ -189,8 +339,8 @@ class AppDatabase {
     }
     final title = questionnaire['title'];
     final rawQuestions = questionnaire['questions'];
-    if (title is! String || title.trim().isEmpty || rawQuestions is! List || rawQuestions.isEmpty || rawQuestions.length > 5000) {
-      throw const FormatException('O questionário precisa ter título e entre 1 e 5.000 perguntas.');
+    if (title is! String || title.trim().isEmpty || rawQuestions is! List || rawQuestions.length < 2 || rawQuestions.length > 4) {
+      throw const FormatException('O questionário precisa ter título e entre 2 e 4 perguntas.');
     }
     final parsed = <Map<String, Object?>>[];
     for (var index = 0; index < rawQuestions.length; index++) {
