@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class AppTheme {
   static const Color forest = Color(0xFF285B45);
@@ -15,7 +15,11 @@ class AppTheme {
     );
     return ThemeData(
       useMaterial3: true,
-      colorScheme: scheme.copyWith(primary: forest, secondary: leaf, surface: Colors.white),
+      colorScheme: scheme.copyWith(
+        primary: forest,
+        secondary: leaf,
+        surface: Colors.white,
+      ),
       scaffoldBackgroundColor: canvas,
       fontFamily: 'Arial',
       appBarTheme: const AppBarTheme(
