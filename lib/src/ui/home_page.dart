@@ -293,7 +293,7 @@ class _ParticipantPageState extends State<ParticipantPage> {
                           ? _WelcomeView(
                               nameController: _nameController,
                               questionCount: _questions.length,
-                              onStart: _questions.length < 2
+                              onStart: _questions.length < 2 || _questions.length > 4
                                   ? null
                                   : () => setState(() => _started = true),
                               onNameChanged: (_) => setState(() {}),
@@ -365,12 +365,16 @@ class _WelcomeView extends StatelessWidget {
                 : null,
             child: const Text('Começar'),
           ),
-          if (questionCount < 2)
+          if (questionCount < 2 || questionCount > 4)
             Padding(
               padding: const EdgeInsets.only(top: 12),
-              child: Text(questionCount == 0
-                  ? 'Ainda não existem perguntas cadastradas.'
-                  : 'São necessárias pelo menos 2 perguntas para iniciar.'),
+              child: Text(
+                questionCount > 4
+                    ? 'O questionário precisa ser ajustado para no máximo 4 perguntas.'
+                    : questionCount == 0
+                        ? 'Ainda não existem perguntas cadastradas.'
+                        : 'São necessárias pelo menos 2 perguntas para iniciar.',
+              ),
             ),
         ],
       );
