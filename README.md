@@ -6,7 +6,7 @@ Aplicação desktop para atividades de divulgação científica do CEAGRE.
 
 Plataforma offline, desenvolvida integralmente em Flutter/Dart, com duas áreas:
 - **Participante:** identificação, resposta ao questionário e finalização sem feedback de acerto/erro.
-- **Administração:** gestão de questionários e consulta de resultados e classificação.
+- **Administração:** cadastro, edição e remoção de perguntas (mínimo 2, máximo 4) e consulta de resultados e classificação.
 
 ## Stack
 
@@ -35,6 +35,12 @@ A interface do participante não apresenta gabarito, pontuação ou indicação 
 ## Estado do projeto
 
 Estrutura inicial em desenvolvimento.
+
+## Gestão do questionário
+
+O questionário ativo pode ter de 2 a 4 perguntas. Na administração, é possível adicionar perguntas até o limite de 4, editar o enunciado, as alternativas e a resposta correta, ou remover perguntas enquanto restarem pelo menos 2. A experiência pública só pode ser iniciada quando houver pelo menos 2 perguntas.
+
+As edições e remoções criam uma nova versão do questionário. Assim, as respostas e a pontuação das participações anteriores permanecem associadas à versão que estava ativa no momento da participação.
 
 ## Importação e exportação de perguntas
 
