@@ -293,7 +293,7 @@ class _ParticipantPageState extends State<ParticipantPage> {
                           ? _WelcomeView(
                               nameController: _nameController,
                               questionCount: _questions.length,
-                              onStart: _questions.isEmpty
+                              onStart: _questions.length < 2
                                   ? null
                                   : () => setState(() => _started = true),
                               onNameChanged: (_) => setState(() {}),
@@ -365,10 +365,12 @@ class _WelcomeView extends StatelessWidget {
                 : null,
             child: const Text('Começar'),
           ),
-          if (questionCount == 0)
-            const Padding(
-              padding: EdgeInsets.only(top: 12),
-              child: Text('Ainda não existem perguntas cadastradas.'),
+          if (questionCount < 2)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Text(questionCount == 0
+                  ? 'Ainda não existem perguntas cadastradas.'
+                  : 'São necessárias pelo menos 2 perguntas para iniciar.'),
             ),
         ],
       );
@@ -486,6 +488,7 @@ class AdminPage extends StatefulWidget {
 class _AdminPageState extends State<AdminPage> {
   int _tab = 0;
   int _questionCount = 0;
+  List<QuizQuestion> _questions = [];
   List<ParticipantResult> _results = [];
 
   @override
@@ -495,13 +498,15 @@ class _AdminPageState extends State<AdminPage> {
   }
 
   Future<void> _refresh() async {
-    final count = await widget.database.questionCount();
+    final questions = await widget.database.loadQuestions();
+    final count = questions.length;
     final results = await widget.database.loadResults();
     if (!mounted) {
       return;
     }
     setState(() {
       _questionCount = count;
+      _questions = questions;
       _results = results;
     });
   }
@@ -603,12 +608,50 @@ class _AdminPageState extends State<AdminPage> {
   }
 
   Future<void> _newQuestion() async {
+    if (_questionCount >= 4) return;
     final created = await showDialog<bool>(
       context: context,
       builder: (_) => _QuestionDialog(database: widget.database),
     );
-    if (created == true) {
-      _refresh();
+    if (created == true) await _refresh();
+  }
+
+  Future<void> _editQuestion(QuizQuestion question) async {
+    final updated = await showDialog<bool>(
+      context: context,
+      builder: (_) => _QuestionDialog(database: widget.database, question: question),
+    );
+    if (updated == true) await _refresh();
+  }
+
+  Future<void> _removeQuestion(QuizQuestion question) async {
+    if (_questionCount <= 2) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Remover pergunta?'),
+        content: const Text(
+          'A pergunta será removida da versão atual do questionário. '
+          'Participações anteriores continuarão preservadas.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Remover'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await widget.database.deleteQuestion(question.id);
+      await _refresh();
+    } catch (error) {
+      _showTransferError('Não foi possível remover a pergunta: $error');
     }
   }
 
@@ -661,10 +704,60 @@ class _AdminPageState extends State<AdminPage> {
                     const SizedBox(height: 8),
                     Text('$_questionCount perguntas cadastradas'),
                     const SizedBox(height: 24),
-                    FilledButton.icon(
-                      onPressed: _newQuestion,
-                      icon: const Icon(Icons.add),
-                      label: const Text('Cadastrar pergunta'),
+                    Row(
+                      children: [
+                        Text('$_questionCount de 4 perguntas',
+                            style: const TextStyle(fontWeight: FontWeight.w600)),
+                        const Spacer(),
+                        FilledButton.icon(
+                          onPressed: _questionCount < 4 ? _newQuestion : null,
+                          icon: const Icon(Icons.add),
+                          label: const Text('Adicionar pergunta'),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'O questionário precisa ter no mínimo 2 e no máximo 4 perguntas. '
+                      'Edite cada item para ajustar o enunciado e as alternativas.',
+                    ),
+                    const SizedBox(height: 16),
+                    Expanded(
+                      child: _questions.isEmpty
+                          ? const Center(child: Text('Adicione pelo menos 2 perguntas para começar.'))
+                          : ListView.separated(
+                              itemCount: _questions.length,
+                              separatorBuilder: (_, __) => const SizedBox(height: 8),
+                              itemBuilder: (context, index) {
+                                final question = _questions[index];
+                                return Card(
+                                  child: ListTile(
+                                    leading: CircleAvatar(child: Text('${index + 1}')),
+                                    title: Text(question.prompt, maxLines: 2, overflow: TextOverflow.ellipsis),
+                                    subtitle: Text('${question.options.length} alternativas'),
+                                    trailing: Wrap(
+                                      spacing: 4,
+                                      children: [
+                                        IconButton(
+                                          tooltip: 'Editar pergunta',
+                                          onPressed: () => _editQuestion(question),
+                                          icon: const Icon(Icons.edit_outlined),
+                                        ),
+                                        IconButton(
+                                          tooltip: _questionCount <= 2
+                                              ? 'O mínimo são 2 perguntas'
+                                              : 'Remover pergunta',
+                                          onPressed: _questionCount > 2
+                                              ? () => _removeQuestion(question)
+                                              : null,
+                                          icon: const Icon(Icons.delete_outline),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
                     ),
                     const SizedBox(height: 18),
                     Wrap(
@@ -683,9 +776,9 @@ class _AdminPageState extends State<AdminPage> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 12),
                     const Text(
-                      'Importe ou exporte questionários em JSON. Os resultados e dados dos participantes não são incluídos.',
+                      'Arquivos JSON aceitam de 2 a 4 perguntas. Resultados e dados dos participantes não são incluídos.',
                     ),
                   ],
                 )
@@ -748,19 +841,31 @@ class _AdminPageState extends State<AdminPage> {
 }
 
 class _QuestionDialog extends StatefulWidget {
-  const _QuestionDialog({required this.database});
+  const _QuestionDialog({required this.database, this.question});
 
   final AppDatabase database;
+  final QuizQuestion? question;
 
   @override
   State<_QuestionDialog> createState() => _QuestionDialogState();
 }
 
 class _QuestionDialogState extends State<_QuestionDialog> {
-  final _prompt = TextEditingController();
-  final _options = List.generate(4, (_) => TextEditingController());
-  int _correct = 0;
+  late final TextEditingController _prompt;
+  late final List<TextEditingController> _options;
+  late int _correct;
   bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final question = widget.question;
+    _prompt = TextEditingController(text: question?.prompt ?? '');
+    _options = question == null
+        ? List.generate(4, (_) => TextEditingController())
+        : question.options.map((option) => TextEditingController(text: option.text)).toList();
+    _correct = question == null ? 0 : question.correctOptionIndex.clamp(0, _options.length - 1);
+  }
 
   @override
   void dispose() {
@@ -777,11 +882,21 @@ class _QuestionDialogState extends State<_QuestionDialog> {
       return;
     }
     setState(() => _saving = true);
-    await widget.database.addQuestion(
-      prompt: _prompt.text,
-      options: _options.map((option) => option.text).toList(),
-      correctIndex: _correct,
-    );
+    final question = widget.question;
+    if (question == null) {
+      await widget.database.addQuestion(
+        prompt: _prompt.text,
+        options: _options.map((option) => option.text).toList(),
+        correctIndex: _correct,
+      );
+    } else {
+      await widget.database.updateQuestion(
+        questionId: question.id,
+        prompt: _prompt.text,
+        options: _options.map((option) => option.text).toList(),
+        correctIndex: _correct,
+      );
+    }
     if (mounted) {
       Navigator.pop(context, true);
     }
@@ -789,7 +904,7 @@ class _QuestionDialogState extends State<_QuestionDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: const Text('Nova pergunta'),
+        title: Text(widget.question == null ? 'Nova pergunta' : 'Editar pergunta'),
         content: SizedBox(
           width: 520,
           child: SingleChildScrollView(
@@ -844,7 +959,7 @@ class _QuestionDialogState extends State<_QuestionDialog> {
           ),
           FilledButton(
             onPressed: _saving ? null : _save,
-            child: const Text('Salvar pergunta'),
+            child: Text(widget.question == null ? 'Cadastrar pergunta' : 'Salvar alterações'),
           ),
         ],
       );
