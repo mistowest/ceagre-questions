@@ -179,12 +179,32 @@ class _BrandHeader extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Image.asset(
-              'assets/ceagre-logo.png',
-              width: 220,
-              height: 170,
-              fit: BoxFit.contain,
-              semanticLabel: 'Logotipo oficial do CEAGRE',
+            Container(
+              width: 244,
+              height: 142,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppTheme.line),
+              ),
+              child: Image.asset(
+                'assets/ceagre-logo.png',
+                fit: BoxFit.contain,
+                semanticLabel: 'Logotipo oficial do CEAGRE',
+                errorBuilder: (_, __, ___) => const Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.eco_outlined, color: AppTheme.forest, size: 38),
+                    SizedBox(width: 10),
+                    Text('CEAGRE', style: TextStyle(
+                      color: AppTheme.deepForest,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1.5,
+                    )),
+                  ],
+                ),
+              ),
             ),
             const SizedBox(height: 8),
             const Padding(
