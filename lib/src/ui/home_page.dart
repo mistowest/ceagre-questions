@@ -530,7 +530,7 @@ class _AdminPageState extends State<AdminPage> {
         builder: (dialogContext) => AlertDialog(
           title: const Text('Confirmar importação'),
           content: Text(
-            'Arquivo: \${file.name}\nQuestionário: $title\nPerguntas: \${questions.length}\n\n'
+            'Arquivo: ${file.name}\nQuestionário: $title\nPerguntas: ${questions.length}\n\n'
             'Como deseja importar?',
           ),
           actions: [
