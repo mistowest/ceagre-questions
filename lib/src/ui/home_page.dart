@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/app_database.dart';
+import '../domain/validation.dart';
 import 'app_theme.dart';
 
 class HomePage extends ConsumerWidget {
@@ -175,7 +176,7 @@ class _WelcomeView extends StatelessWidget {
       const SizedBox(height: 18),
       Text('$questionCount perguntas disponíveis'),
       const SizedBox(height: 24),
-      FilledButton(onPressed: onStart != null && nameController.text.trim().isNotEmpty ? onStart : null,
+      FilledButton(onPressed: onStart != null && isValidParticipantName(nameController.text) ? onStart : null,
         child: const Text('Começar')),
       if (questionCount == 0) const Padding(padding: EdgeInsets.only(top: 12),
         child: Text('Ainda não existem perguntas cadastradas.')),
