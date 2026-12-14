@@ -35,3 +35,15 @@ A interface do participante não apresenta gabarito, pontuação ou indicação 
 ## Estado do projeto
 
 Estrutura inicial em desenvolvimento.
+
+## Importação e exportação de perguntas
+
+A área administrativa permite transferir o questionário ativo em arquivos JSON locais:
+
+- **Exportar perguntas:** salva enunciados, alternativas e indicação da alternativa correta.
+- **Adicionar às atuais:** importa as perguntas ao final do questionário ativo.
+- **Substituir questionário ativo:** cria uma nova versão ativa do questionário. O questionário anterior e seus vínculos com resultados históricos são preservados.
+
+O formato usa `format: ceagre-questions` e `schemaVersion: 1`. A importação valida o arquivo inteiro antes de gravar: exige título, de 1 a 5.000 perguntas, de 2 a 8 alternativas por pergunta e exatamente uma alternativa correta por pergunta. A gravação ocorre em transação; um arquivo inválido não deixa importação parcial.
+
+Arquivos de transferência contêm somente o conteúdo do questionário. Não incluem participantes, respostas registradas, classificação, PIN ou configurações locais.
