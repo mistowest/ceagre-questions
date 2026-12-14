@@ -90,7 +90,9 @@ class AppDatabase {
   }
 
   Future<List<QuizQuestion>> loadQuestions() async {
-    final rows = await _db.query('questions', orderBy: 'position ASC, id ASC');
+    final quizzes = await _db.query('questionnaires', columns: ['id'], where: 'is_active = 1', limit: 1);
+    if (quizzes.isEmpty) return [];
+    final rows = await _db.query('questions', where: 'questionnaire_id = ?', whereArgs: [quizzes.first['id']], orderBy: 'position ASC, id ASC');
     final questions = <QuizQuestion>[];
     for (final row in rows) {
       final options = await _db.query(
@@ -140,6 +142,94 @@ class AppDatabase {
         });
       }
     });
+  }
+
+
+  Future<String> exportQuestionsJson() async {
+    final quizzes = await _db.query('questionnaires', where: 'is_active = 1', limit: 1);
+    if (quizzes.isEmpty) throw StateError('Nenhum questionário ativo foi encontrado.');
+    final quiz = quizzes.first;
+    final rows = await _db.query('questions', where: 'questionnaire_id = ?', whereArgs: [quiz['id']], orderBy: 'position ASC, id ASC');
+    final questions = <Map<String, Object?>>[];
+    for (final row in rows) {
+      final options = await _db.query('options', where: 'question_id = ?', whereArgs: [row['id']], orderBy: 'id ASC');
+      questions.add({
+        'prompt': row['prompt'],
+        'options': options.map((option) => {
+          'text': option['label'],
+          'isCorrect': option['is_correct'] == 1,
+        }).toList(),
+      });
+    }
+    return const JsonEncoder.withIndent('  ').convert({
+      'format': 'ceagre-questions',
+      'schemaVersion': 1,
+      'exportedAt': DateTime.now().toUtc().toIso8601String(),
+      'questionnaire': {'title': quiz['title'], 'questions': questions},
+    });
+  }
+
+  Future<int> importQuestionsJson(String source, {required bool replaceActiveQuestionnaire}) async {
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(source);
+    } on FormatException {
+      throw const FormatException('O arquivo não contém um JSON válido.');
+    }
+    if (decoded is! Map<String, dynamic> || decoded['format'] != 'ceagre-questions' || decoded['schemaVersion'] != 1) {
+      throw const FormatException('Formato não reconhecido ou versão incompatível.');
+    }
+    final questionnaire = decoded['questionnaire'];
+    if (questionnaire is! Map<String, dynamic>) throw const FormatException('O arquivo não contém um questionário válido.');
+    final title = questionnaire['title'];
+    final rawQuestions = questionnaire['questions'];
+    if (title is! String || title.trim().isEmpty || rawQuestions is! List || rawQuestions.isEmpty || rawQuestions.length > 5000) {
+      throw const FormatException('O questionário precisa ter título e entre 1 e 5.000 perguntas.');
+    }
+    final parsed = <Map<String, Object?>>[];
+    for (var index = 0; index < rawQuestions.length; index++) {
+      final item = rawQuestions[index];
+      if (item is! Map<String, dynamic>) throw FormatException('Pergunta \${index + 1}: estrutura inválida.');
+      final prompt = item['prompt'];
+      final rawOptions = item['options'];
+      if (prompt is! String || prompt.trim().isEmpty || rawOptions is! List || rawOptions.length < 2 || rawOptions.length > 8) {
+        throw FormatException('Pergunta \${index + 1}: enunciado ou quantidade de alternativas inválida.');
+      }
+      final options = <Map<String, Object?>>[];
+      var correctCount = 0;
+      for (final rawOption in rawOptions) {
+        if (rawOption is! Map<String, dynamic> || rawOption['text'] is! String ||
+            (rawOption['text'] as String).trim().isEmpty || rawOption['isCorrect'] is! bool) {
+          throw FormatException('Pergunta \${index + 1}: alternativa inválida.');
+        }
+        final correct = rawOption['isCorrect'] as bool;
+        if (correct) correctCount++;
+        options.add({'text': (rawOption['text'] as String).trim(), 'isCorrect': correct});
+      }
+      if (correctCount != 1) throw FormatException('Pergunta \${index + 1}: deve existir exatamente uma alternativa correta.');
+      parsed.add({'prompt': prompt.trim(), 'options': options});
+    }
+    await _db.transaction((txn) async {
+      late final int quizId;
+      if (replaceActiveQuestionnaire) {
+        await txn.update('questionnaires', {'is_active': 0});
+        quizId = await txn.insert('questionnaires', {'title': title.trim(), 'is_active': 1});
+      } else {
+        final quizzes = await txn.query('questionnaires', where: 'is_active = 1', limit: 1);
+        quizId = quizzes.isEmpty
+            ? await txn.insert('questionnaires', {'title': title.trim(), 'is_active': 1})
+            : quizzes.first['id'] as int;
+      }
+      final existing = await txn.query('questions', columns: ['position'], where: 'questionnaire_id = ?', whereArgs: [quizId], orderBy: 'position DESC', limit: 1);
+      var position = existing.isEmpty ? 0 : ((existing.first['position'] as int?) ?? 0) + 1;
+      for (final question in parsed) {
+        final id = await txn.insert('questions', {'questionnaire_id': quizId, 'prompt': question['prompt'], 'position': position++});
+        for (final option in question['options'] as List<Map<String, Object?>>) {
+          await txn.insert('options', {'question_id': id, 'label': option['text'], 'is_correct': option['isCorrect'] == true ? 1 : 0});
+        }
+      }
+    });
+    return parsed.length;
   }
 
   Future<void> finishAttempt({
@@ -200,7 +290,7 @@ class AppDatabase {
   }
 
   Future<int> questionCount() async {
-    final rows = await _db.rawQuery('SELECT COUNT(*) AS total FROM questions');
+    final rows = await _db.rawQuery('SELECT COUNT(*) AS total FROM questions q JOIN questionnaires qn ON qn.id = q.questionnaire_id WHERE qn.is_active = 1');
     if (rows.isEmpty) {
       return 0;
     }
