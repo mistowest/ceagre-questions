@@ -18,9 +18,10 @@ Plataforma offline, desenvolvida integralmente em Flutter/Dart, com duas áreas:
 
 ## Desenvolvimento
 
-Requisitos: Flutter stable com suporte a Linux Desktop.
+Requisitos: Flutter stable, Linux e dependências de compilação desktop. Na primeira execução, gere o runner Linux:
 
 ```bash
+flutter create --platforms=linux .
 flutter pub get
 flutter analyze
 flutter test
