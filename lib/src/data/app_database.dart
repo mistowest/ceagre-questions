@@ -152,7 +152,8 @@ class AppDatabase {
 
   Future<int> questionCount() async {
     final rows = await _db.rawQuery('SELECT COUNT(*) AS total FROM questions');
-    return Sqflite.firstIntValue(rows) ?? 0;
+    if (rows.isEmpty) return 0;
+    return (rows.first['total'] as int?) ?? 0;
   }
 
   Future<void> close() => _db.close();
