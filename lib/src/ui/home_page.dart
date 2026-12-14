@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -482,6 +485,102 @@ class _AdminPageState extends State<AdminPage> {
     });
   }
 
+
+  Future<void> _exportQuestions() async {
+    try {
+      final json = await widget.database.exportQuestionsJson();
+      const type = XTypeGroup(label: 'Arquivo JSON', extensions: ['json']);
+      final destination = await getSaveLocation(
+        suggestedName: 'ceagre-perguntas.json',
+        acceptedTypeGroups: [type],
+      );
+      if (destination == null) return;
+      await writeToFile(destination, utf8.encode(json));
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Questionário exportado com sucesso.')),
+      );
+    } catch (error) {
+      _showTransferError('Não foi possível exportar: $error');
+    }
+  }
+
+  Future<void> _importQuestions() async {
+    const type = XTypeGroup(label: 'Arquivo JSON', extensions: ['json']);
+    try {
+      final file = await openFile(acceptedTypeGroups: [type]);
+      if (file == null) return;
+      final source = await file.readAsString();
+      final decoded = jsonDecode(source);
+      if (decoded is! Map<String, dynamic> ||
+          decoded['format'] != 'ceagre-questions' ||
+          decoded['schemaVersion'] != 1 ||
+          decoded['questionnaire'] is! Map<String, dynamic>) {
+        throw const FormatException('O arquivo não é um questionário CEAGRE compatível.');
+      }
+      final questionnaire = decoded['questionnaire'] as Map<String, dynamic>;
+      final title = questionnaire['title'];
+      final questions = questionnaire['questions'];
+      if (title is! String || questions is! List || questions.isEmpty) {
+        throw const FormatException('O arquivo não contém perguntas para importar.');
+      }
+      if (!mounted) return;
+      final mode = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Confirmar importação'),
+          content: Text(
+            'Arquivo: \${file.name}\nQuestionário: $title\nPerguntas: \${questions.length}\n\n'
+            'Como deseja importar?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancelar'),
+            ),
+            OutlinedButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Adicionar às atuais'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Substituir questionário ativo'),
+            ),
+          ],
+        ),
+      );
+      if (mode == null) return;
+      final count = await widget.database.importQuestionsJson(
+        source,
+        replaceActiveQuestionnaire: mode,
+      );
+      await _refresh();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$count perguntas importadas com sucesso.')),
+      );
+    } catch (error) {
+      _showTransferError('Não foi possível importar: $error');
+    }
+  }
+
+  void _showTransferError(String message) {
+    if (!mounted) return;
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Falha na transferência'),
+        content: SelectableText(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Fechar'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _newQuestion() async {
     final created = await showDialog<bool>(
       context: context,
@@ -527,8 +626,25 @@ class _AdminPageState extends State<AdminPage> {
                       label: const Text('Cadastrar pergunta'),
                     ),
                     const SizedBox(height: 18),
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 12,
+                      children: [
+                        OutlinedButton.icon(
+                          onPressed: _importQuestions,
+                          icon: const Icon(Icons.file_upload_outlined),
+                          label: const Text('Importar perguntas'),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: _exportQuestions,
+                          icon: const Icon(Icons.file_download_outlined),
+                          label: const Text('Exportar perguntas'),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 18),
                     const Text(
-                      'As perguntas cadastradas ficam disponíveis na experiência do participante.',
+                      'Importe ou exporte questionários em JSON. Os resultados e dados dos participantes não são incluídos.',
                     ),
                   ],
                 )
