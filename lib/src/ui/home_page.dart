@@ -595,7 +595,19 @@ class _AdminPageState extends State<AdminPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
-          title: const Text('Administração'),
+          title: Row(
+            children: [
+              Image.asset(
+                'assets/ceagre-logo.png',
+                height: 42,
+                width: 54,
+                fit: BoxFit.contain,
+                errorBuilder: (_, __, ___) => const Icon(Icons.eco_outlined),
+              ),
+              const SizedBox(width: 12),
+              const Text('CEAGRE  /  Administração'),
+            ],
+          ),
           actions: [
             TextButton.icon(
               onPressed: () => setState(() => _tab = 1),
@@ -605,8 +617,16 @@ class _AdminPageState extends State<AdminPage> {
             const SizedBox(width: 16),
           ],
         ),
-        body: Padding(
-          padding: const EdgeInsets.all(28),
+        body: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xFFF3F6F1), Color(0xFFEBF0E9)],
+            ),
+          ),
+          child: Padding(
+          padding: const EdgeInsets.all(32),
           child: _tab == 0
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -702,6 +722,7 @@ class _AdminPageState extends State<AdminPage> {
                     ),
                   ],
                 ),
+          ),
         ),
       );
 }
