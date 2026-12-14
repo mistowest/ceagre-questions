@@ -189,24 +189,24 @@ class AppDatabase {
     final parsed = <Map<String, Object?>>[];
     for (var index = 0; index < rawQuestions.length; index++) {
       final item = rawQuestions[index];
-      if (item is! Map<String, dynamic>) throw FormatException('Pergunta \${index + 1}: estrutura inválida.');
+      if (item is! Map<String, dynamic>) throw FormatException('Pergunta ${index + 1}: estrutura inválida.');
       final prompt = item['prompt'];
       final rawOptions = item['options'];
       if (prompt is! String || prompt.trim().isEmpty || rawOptions is! List || rawOptions.length < 2 || rawOptions.length > 8) {
-        throw FormatException('Pergunta \${index + 1}: enunciado ou quantidade de alternativas inválida.');
+        throw FormatException('Pergunta ${index + 1}: enunciado ou quantidade de alternativas inválida.');
       }
       final options = <Map<String, Object?>>[];
       var correctCount = 0;
       for (final rawOption in rawOptions) {
         if (rawOption is! Map<String, dynamic> || rawOption['text'] is! String ||
             (rawOption['text'] as String).trim().isEmpty || rawOption['isCorrect'] is! bool) {
-          throw FormatException('Pergunta \${index + 1}: alternativa inválida.');
+          throw FormatException('Pergunta ${index + 1}: alternativa inválida.');
         }
         final correct = rawOption['isCorrect'] as bool;
         if (correct) correctCount++;
         options.add({'text': (rawOption['text'] as String).trim(), 'isCorrect': correct});
       }
-      if (correctCount != 1) throw FormatException('Pergunta \${index + 1}: deve existir exatamente uma alternativa correta.');
+      if (correctCount != 1) throw FormatException('Pergunta ${index + 1}: deve existir exatamente uma alternativa correta.');
       parsed.add({'prompt': prompt.trim(), 'options': options});
     }
     await _db.transaction((txn) async {
