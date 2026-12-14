@@ -1,3 +1,7 @@
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:crypto/crypto.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -49,8 +53,14 @@ class AppDatabase {
     final directory = await getApplicationSupportDirectory();
     final database = await openDatabase(
       p.join(directory.path, 'ceagre_questions.sqlite3'),
-      version: 1,
+      version: 2,
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          await db.execute('CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+        }
+      },
       onCreate: (db, version) async {
+        await db.execute('CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
         await db.execute(
           'CREATE TABLE questionnaires (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, is_active INTEGER NOT NULL DEFAULT 1)',
         );
@@ -195,6 +205,72 @@ class AppDatabase {
       return 0;
     }
     return (rows.first['total'] as int?) ?? 0;
+  }
+
+
+  static const _pinIterations = 120000;
+
+  Future<bool> hasAdminPin() async {
+    final rows = await _db.query(
+      'settings',
+      columns: ['value'],
+      where: 'key = ?',
+      whereArgs: ['admin_pin'],
+      limit: 1,
+    );
+    return rows.isNotEmpty;
+  }
+
+  Future<void> setAdminPin(String pin) async {
+    if (!RegExp(r'^\\d{6,12}
+}
+).hasMatch(pin)) {
+      throw ArgumentError('O PIN deve conter de 6 a 12 dígitos.');
+    }
+    final random = Random.secure();
+    final salt = List<int>.generate(16, (_) => random.nextInt(256));
+    final derived = _derivePin(pin, salt);
+    await _db.insert(
+      'settings',
+      {'key': 'admin_pin', 'value': '${base64Encode(salt)}:${base64Encode(derived)}'},
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  Future<bool> verifyAdminPin(String pin) async {
+    final rows = await _db.query(
+      'settings',
+      columns: ['value'],
+      where: 'key = ?',
+      whereArgs: ['admin_pin'],
+      limit: 1,
+    );
+    if (rows.isEmpty) return false;
+    final parts = (rows.first['value'] as String).split(':');
+    if (parts.length != 2) return false;
+    final salt = base64Decode(parts[0]);
+    final expected = base64Decode(parts[1]);
+    final actual = _derivePin(pin, salt);
+    if (actual.length != expected.length) return false;
+    var difference = 0;
+    for (var i = 0; i < actual.length; i++) {
+      difference |= actual[i] ^ expected[i];
+    }
+    return difference == 0;
+  }
+
+  List<int> _derivePin(String pin, List<int> salt) {
+    final hmac = Hmac(sha256, utf8.encode(pin));
+    final block = <int>[...salt, 0, 0, 0, 1];
+    var u = hmac.convert(block).bytes;
+    final result = List<int>.from(u);
+    for (var iteration = 1; iteration < _pinIterations; iteration++) {
+      u = hmac.convert(u).bytes;
+      for (var i = 0; i < result.length; i++) {
+        result[i] ^= u[i];
+      }
+    }
+    return result;
   }
 
   Future<void> close() => _db.close();
