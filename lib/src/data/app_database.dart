@@ -91,7 +91,9 @@ class AppDatabase {
 
   Future<List<QuizQuestion>> loadQuestions() async {
     final quizzes = await _db.query('questionnaires', columns: ['id'], where: 'is_active = 1', limit: 1);
-    if (quizzes.isEmpty) return [];
+    if (quizzes.isEmpty) {
+      return [];
+    }
     final rows = await _db.query('questions', where: 'questionnaire_id = ?', whereArgs: [quizzes.first['id']], orderBy: 'position ASC, id ASC');
     final questions = <QuizQuestion>[];
     for (final row in rows) {
@@ -193,7 +195,9 @@ class AppDatabase {
     final parsed = <Map<String, Object?>>[];
     for (var index = 0; index < rawQuestions.length; index++) {
       final item = rawQuestions[index];
-      if (item is! Map<String, dynamic>) throw FormatException('Pergunta ${index + 1}: estrutura inválida.');
+      if (item is! Map<String, dynamic>) {
+        throw FormatException('Pergunta ${index + 1}: estrutura inválida.');
+      }
       final prompt = item['prompt'];
       final rawOptions = item['options'];
       if (prompt is! String || prompt.trim().isEmpty || rawOptions is! List || rawOptions.length < 2 || rawOptions.length > 8) {
@@ -207,7 +211,9 @@ class AppDatabase {
           throw FormatException('Pergunta ${index + 1}: alternativa inválida.');
         }
         final correct = rawOption['isCorrect'] as bool;
-        if (correct) correctCount++;
+        if (correct) {
+          correctCount++;
+        }
         options.add({'text': (rawOption['text'] as String).trim(), 'isCorrect': correct});
       }
       if (correctCount != 1) {
@@ -339,13 +345,19 @@ class AppDatabase {
       whereArgs: ['admin_pin'],
       limit: 1,
     );
-    if (rows.isEmpty) return false;
+    if (rows.isEmpty) {
+      return false;
+    }
     final parts = (rows.first['value'] as String).split(':');
-    if (parts.length != 2) return false;
+    if (parts.length != 2) {
+      return false;
+    }
     final salt = base64Decode(parts[0]);
     final expected = base64Decode(parts[1]);
     final actual = _derivePin(pin, salt);
-    if (actual.length != expected.length) return false;
+    if (actual.length != expected.length) {
+      return false;
+    }
     var difference = 0;
     for (var i = 0; i < actual.length; i++) {
       difference |= actual[i] ^ expected[i];
