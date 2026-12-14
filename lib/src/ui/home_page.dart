@@ -140,8 +140,8 @@ class _ParticipantPageState extends State<ParticipantPage> {
           ? _CompletionView(onClose: () => Navigator.pop(context))
           : !_started
             ? _WelcomeView(nameController: _nameController, questionCount: _questions.length,
-                onStart: _questions.isEmpty || _nameController.text.trim().isEmpty
-                  ? null : () => setState(() => _started = true))
+                onStart: _questions.isEmpty ? null : () => setState(() => _started = true),
+                onNameChanged: (_) => setState(() {}))
             : _QuestionView(question: _questions[_current], current: _current + 1,
                 total: _questions.length, selectedOption: _answers[_questions[_current].id],
                 onSelect: (id) => setState(() => _answers[_questions[_current].id] = id),
@@ -157,10 +157,11 @@ class _ParticipantPageState extends State<ParticipantPage> {
 }
 
 class _WelcomeView extends StatelessWidget {
-  const _WelcomeView({required this.nameController, required this.questionCount, required this.onStart});
+  const _WelcomeView({required this.nameController, required this.questionCount, required this.onStart, required this.onNameChanged});
   final TextEditingController nameController;
   final int questionCount;
   final VoidCallback? onStart;
+  final ValueChanged<String> onNameChanged;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -169,11 +170,13 @@ class _WelcomeView extends StatelessWidget {
       const SizedBox(height: 10),
       const Text('Digite seu nome para iniciar a experiência.'),
       const SizedBox(height: 28),
-      TextField(controller: nameController, decoration: const InputDecoration(labelText: 'Seu nome')),
+      TextField(controller: nameController, onChanged: onNameChanged,
+        decoration: const InputDecoration(labelText: 'Seu nome')),
       const SizedBox(height: 18),
       Text('$questionCount perguntas disponíveis'),
       const SizedBox(height: 24),
-      FilledButton(onPressed: onStart, child: const Text('Começar')),
+      FilledButton(onPressed: onStart != null && nameController.text.trim().isNotEmpty ? onStart : null,
+        child: const Text('Começar')),
       if (questionCount == 0) const Padding(padding: EdgeInsets.only(top: 12),
         child: Text('Ainda não existem perguntas cadastradas.')),
     ],
