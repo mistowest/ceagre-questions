@@ -23,11 +23,13 @@ class QuizQuestion {
     required this.id,
     required this.prompt,
     required this.options,
+    required this.correctOptionIndex,
   });
 
   final int id;
   final String prompt;
   final List<QuestionOption> options;
+  final int correctOptionIndex;
 }
 
 class ParticipantResult {
@@ -112,6 +114,7 @@ class AppDatabase {
                   text: option['label'] as String,
                 ))
             .toList(),
+        correctOptionIndex: options.indexWhere((option) => option['is_correct'] == 1),
       ));
     }
     return questions;
