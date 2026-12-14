@@ -157,50 +157,6 @@ class _BrandHeader extends StatelessWidget {
       );
 }
 
-class _AccessCard extends StatelessWidget {
-  const _AccessCard({
-    required this.icon,
-    required this.title,
-    required this.description,
-    required this.action,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final String description;
-  final String action;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-        width: 340,
-        child: Card(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(icon, size: 30, color: AppTheme.forest),
-                const SizedBox(height: 24),
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 23,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(description, style: const TextStyle(color: Colors.black54)),
-                const SizedBox(height: 24),
-                FilledButton(onPressed: onTap, child: Text(action)),
-              ],
-            ),
-          ),
-        ),
-      );
-}
-
 class ParticipantPage extends StatefulWidget {
   const ParticipantPage({required this.database, super.key});
 
