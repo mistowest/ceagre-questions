@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -495,7 +496,7 @@ class _AdminPageState extends State<AdminPage> {
         acceptedTypeGroups: [type],
       );
       if (destination == null) return;
-      await writeToFile(destination, utf8.encode(json));
+      await writeToFile(destination, Uint8List.fromList(utf8.encode(json)));
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Questionário exportado com sucesso.')),
