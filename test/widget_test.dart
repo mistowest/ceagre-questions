@@ -1,8 +1,15 @@
-import 'package:ceagre_questions/main.dart';
+import 'package:ceagre_questions/src/domain/validation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('o aplicativo possui seu widget raiz', () {
-    expect(const CeagreQuestionsApp(), isA<CeagreQuestionsApp>());
+  group('isValidParticipantName', () {
+    test('accepts a non-empty name', () {
+      expect(isValidParticipantName('Maria Silva'), isTrue);
+    });
+
+    test('rejects an empty or whitespace-only name', () {
+      expect(isValidParticipantName(''), isFalse);
+      expect(isValidParticipantName('   '), isFalse);
+    });
   });
 }
