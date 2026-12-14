@@ -498,7 +498,7 @@ class _AdminPageState extends State<AdminPage> {
   }
 
   Future<void> _refresh() async {
-    final questions = await widget.database.loadQuestions();
+    final questions = await widget.database.loadQuestions(includeCorrectAnswer: true);
     final count = questions.length;
     final results = await widget.database.loadResults();
     if (!mounted) {
@@ -702,7 +702,6 @@ class _AdminPageState extends State<AdminPage> {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    Text('$_questionCount perguntas cadastradas'),
                     const SizedBox(height: 24),
                     Row(
                       children: [
@@ -855,6 +854,7 @@ class _QuestionDialogState extends State<_QuestionDialog> {
   late final List<TextEditingController> _options;
   late int _correct;
   bool _saving = false;
+  String _error = '';
 
   @override
   void initState() {
@@ -864,7 +864,7 @@ class _QuestionDialogState extends State<_QuestionDialog> {
     _options = question == null
         ? List.generate(4, (_) => TextEditingController())
         : question.options.map((option) => TextEditingController(text: option.text)).toList();
-    _correct = question == null ? 0 : question.correctOptionIndex.clamp(0, _options.length - 1);
+    _correct = question == null ? 0 : (question.correctOptionIndex ?? 0).clamp(0, _options.length - 1).toInt();
   }
 
   @override
@@ -881,24 +881,34 @@ class _QuestionDialogState extends State<_QuestionDialog> {
         _options.any((option) => option.text.trim().isEmpty)) {
       return;
     }
-    setState(() => _saving = true);
-    final question = widget.question;
-    if (question == null) {
-      await widget.database.addQuestion(
-        prompt: _prompt.text,
-        options: _options.map((option) => option.text).toList(),
-        correctIndex: _correct,
-      );
-    } else {
-      await widget.database.updateQuestion(
-        questionId: question.id,
-        prompt: _prompt.text,
-        options: _options.map((option) => option.text).toList(),
-        correctIndex: _correct,
-      );
-    }
-    if (mounted) {
-      Navigator.pop(context, true);
+    setState(() {
+      _saving = true;
+      _error = '';
+    });
+    try {
+      final question = widget.question;
+      if (question == null) {
+        await widget.database.addQuestion(
+          prompt: _prompt.text,
+          options: _options.map((option) => option.text).toList(),
+          correctIndex: _correct,
+        );
+      } else {
+        await widget.database.updateQuestion(
+          questionId: question.id,
+          prompt: _prompt.text,
+          options: _options.map((option) => option.text).toList(),
+          correctIndex: _correct,
+        );
+      }
+      if (mounted) Navigator.pop(context, true);
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _error = 'Não foi possível salvar: $error';
+        });
+      }
     }
   }
 
@@ -921,6 +931,11 @@ class _QuestionDialogState extends State<_QuestionDialog> {
                   alignment: Alignment.centerLeft,
                   child: Text('Alternativas — selecione a correta'),
                 ),
+                if (_error.isNotEmpty)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(_error, style: const TextStyle(color: Colors.red)),
+                  ),
                 const SizedBox(height: 8),
                 RadioGroup<int>(
                   groupValue: _correct,
