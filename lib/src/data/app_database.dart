@@ -386,6 +386,25 @@ class AppDatabase {
       parsed.add({'prompt': prompt.trim(), 'options': options});
     }
     await _db.transaction((txn) async {
+      if (!replaceActiveQuestionnaire) {
+        final active = await txn.query(
+          'questionnaires',
+          columns: ['id'],
+          where: 'is_active = 1',
+          limit: 1,
+        );
+        if (active.isNotEmpty) {
+          final current = await txn.query(
+            'questions',
+            columns: ['id'],
+            where: 'questionnaire_id = ?',
+            whereArgs: [active.first['id']],
+          );
+          if (current.length + parsed.length > 4) {
+            throw const FormatException('A importação ultrapassa o limite de 4 perguntas.');
+          }
+        }
+      }
       late final int quizId;
       if (replaceActiveQuestionnaire) {
         await txn.update('questionnaires', {'is_active': 0});
