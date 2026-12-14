@@ -440,6 +440,15 @@ class AppDatabase {
       if (quizzes.isEmpty) {
         throw StateError('Nenhum questionário ativo foi encontrado.');
       }
+      final activeQuestions = await txn.query(
+        'questions',
+        columns: ['id'],
+        where: 'questionnaire_id = ?',
+        whereArgs: [quizzes.first['id']],
+      );
+      if (activeQuestions.length < 2 || activeQuestions.length > 4) {
+        throw StateError('O questionário precisa ter entre 2 e 4 perguntas para iniciar uma participação.');
+      }
       final now = DateTime.now().toIso8601String();
       final participantId = await txn.insert('participants', {
         'name': participantName.trim(),
