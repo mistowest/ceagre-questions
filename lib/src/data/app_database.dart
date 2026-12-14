@@ -216,17 +216,26 @@ class AppDatabase {
     required int correctIndex,
   }) async {
     await _db.transaction((txn) async {
-      final newQuizId = await _cloneActiveQuestionnaire(txn);
+      final active = await txn.query(
+        'questionnaires',
+        columns: ['id'],
+        where: 'is_active = 1',
+        limit: 1,
+      );
+      if (active.isEmpty) {
+        throw StateError('Nenhum questionário ativo foi encontrado.');
+      }
       final original = await txn.query(
         'questions',
         columns: ['position'],
-        where: 'id = ?',
-        whereArgs: [questionId],
+        where: 'id = ? AND questionnaire_id = ?',
+        whereArgs: [questionId, active.first['id']],
         limit: 1,
       );
       if (original.isEmpty) {
-        throw StateError('A pergunta selecionada não foi encontrada.');
+        throw StateError('A pergunta selecionada não pertence ao questionário ativo.');
       }
+      final newQuizId = await _cloneActiveQuestionnaire(txn);
       final cloned = await txn.query(
         'questions',
         columns: ['id'],
@@ -278,12 +287,12 @@ class AppDatabase {
       final original = await txn.query(
         'questions',
         columns: ['position'],
-        where: 'id = ?',
-        whereArgs: [questionId],
+        where: 'id = ? AND questionnaire_id = ?',
+        whereArgs: [questionId, quizzes.first['id']],
         limit: 1,
       );
       if (original.isEmpty) {
-        throw StateError('A pergunta selecionada não foi encontrada.');
+        throw StateError('A pergunta selecionada não pertence ao questionário ativo.');
       }
       final newQuizId = await _cloneActiveQuestionnaire(txn);
       final cloned = await txn.query(
