@@ -147,7 +147,9 @@ class AppDatabase {
 
   Future<String> exportQuestionsJson() async {
     final quizzes = await _db.query('questionnaires', where: 'is_active = 1', limit: 1);
-    if (quizzes.isEmpty) throw StateError('Nenhum questionário ativo foi encontrado.');
+    if (quizzes.isEmpty) {
+      throw StateError('Nenhum questionário ativo foi encontrado.');
+    }
     final quiz = quizzes.first;
     final rows = await _db.query('questions', where: 'questionnaire_id = ?', whereArgs: [quiz['id']], orderBy: 'position ASC, id ASC');
     final questions = <Map<String, Object?>>[];
@@ -180,7 +182,9 @@ class AppDatabase {
       throw const FormatException('Formato não reconhecido ou versão incompatível.');
     }
     final questionnaire = decoded['questionnaire'];
-    if (questionnaire is! Map<String, dynamic>) throw const FormatException('O arquivo não contém um questionário válido.');
+    if (questionnaire is! Map<String, dynamic>) {
+      throw const FormatException('O arquivo não contém um questionário válido.');
+    }
     final title = questionnaire['title'];
     final rawQuestions = questionnaire['questions'];
     if (title is! String || title.trim().isEmpty || rawQuestions is! List || rawQuestions.isEmpty || rawQuestions.length > 5000) {
@@ -206,7 +210,9 @@ class AppDatabase {
         if (correct) correctCount++;
         options.add({'text': (rawOption['text'] as String).trim(), 'isCorrect': correct});
       }
-      if (correctCount != 1) throw FormatException('Pergunta ${index + 1}: deve existir exatamente uma alternativa correta.');
+      if (correctCount != 1) {
+        throw FormatException('Pergunta ${index + 1}: deve existir exatamente uma alternativa correta.');
+      }
       parsed.add({'prompt': prompt.trim(), 'options': options});
     }
     await _db.transaction((txn) async {
