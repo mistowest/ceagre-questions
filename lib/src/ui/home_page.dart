@@ -293,7 +293,7 @@ class _ParticipantPageState extends State<ParticipantPage> {
                           ? _WelcomeView(
                               nameController: _nameController,
                               questionCount: _questions.length,
-                              onStart: _questions.length < 2 || _questions.length > 4
+                              onStart: _questions.isEmpty
                                   ? null
                                   : () => setState(() => _started = true),
                               onNameChanged: (_) => setState(() {}),
@@ -365,15 +365,11 @@ class _WelcomeView extends StatelessWidget {
                 : null,
             child: const Text('Começar'),
           ),
-          if (questionCount < 2 || questionCount > 4)
+          if (questionCount == 0)
             Padding(
               padding: const EdgeInsets.only(top: 12),
               child: Text(
-                questionCount > 4
-                    ? 'O questionário precisa ser ajustado para no máximo 4 perguntas.'
-                    : questionCount == 0
-                        ? 'Ainda não existem perguntas cadastradas.'
-                        : 'São necessárias pelo menos 2 perguntas para iniciar.',
+                'Ainda não existem perguntas cadastradas.',
               ),
             ),
         ],
@@ -612,7 +608,7 @@ class _AdminPageState extends State<AdminPage> {
   }
 
   Future<void> _newQuestion() async {
-    if (_questionCount >= 4) return;
+    
     final created = await showDialog<bool>(
       context: context,
       builder: (_) => _QuestionDialog(database: widget.database),
@@ -629,7 +625,7 @@ class _AdminPageState extends State<AdminPage> {
   }
 
   Future<void> _removeQuestion(QuizQuestion question) async {
-    if (_questionCount <= 2) return;
+    
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -709,11 +705,11 @@ class _AdminPageState extends State<AdminPage> {
                     const SizedBox(height: 24),
                     Row(
                       children: [
-                        Text('$_questionCount de 4 perguntas',
+                        Text('$_questionCount perguntas cadastradas',
                             style: const TextStyle(fontWeight: FontWeight.w600)),
                         const Spacer(),
                         FilledButton.icon(
-                          onPressed: _questionCount < 4 ? _newQuestion : null,
+                          onPressed: _newQuestion,
                           icon: const Icon(Icons.add),
                           label: const Text('Adicionar pergunta'),
                         ),
@@ -721,13 +717,12 @@ class _AdminPageState extends State<AdminPage> {
                     ),
                     const SizedBox(height: 8),
                     const Text(
-                      'O questionário precisa ter no mínimo 2 e no máximo 4 perguntas. '
-                      'Edite cada item para ajustar o enunciado e as alternativas.',
+                      'Cadastre quantas perguntas forem necessárias. Cada pergunta pode ter de 2 a 4 alternativas.',
                     ),
                     const SizedBox(height: 16),
                     Expanded(
                       child: _questions.isEmpty
-                          ? const Center(child: Text('Adicione pelo menos 2 perguntas para começar.'))
+                          ? const Center(child: Text('Adicione perguntas para começar.'))
                           : ListView.separated(
                               itemCount: _questions.length,
                               separatorBuilder: (_, __) => const SizedBox(height: 8),
@@ -747,12 +742,8 @@ class _AdminPageState extends State<AdminPage> {
                                           icon: const Icon(Icons.edit_outlined),
                                         ),
                                         IconButton(
-                                          tooltip: _questionCount <= 2
-                                              ? 'O mínimo são 2 perguntas'
-                                              : 'Remover pergunta',
-                                          onPressed: _questionCount > 2
-                                              ? () => _removeQuestion(question)
-                                              : null,
+                                          tooltip: 'Remover pergunta',
+                                          onPressed: () => _removeQuestion(question),
                                           icon: const Icon(Icons.delete_outline),
                                         ),
                                       ],
@@ -781,7 +772,7 @@ class _AdminPageState extends State<AdminPage> {
                     ),
                     const SizedBox(height: 12),
                     const Text(
-                      'Arquivos JSON aceitam de 2 a 4 perguntas. Resultados e dados dos participantes não são incluídos.',
+                      'Arquivos JSON aceitam quantidade ilimitada de perguntas, com 2 a 4 alternativas por pergunta. Resultados e dados dos participantes não são incluídos.',
                     ),
                   ],
                 )
@@ -866,7 +857,7 @@ class _QuestionDialogState extends State<_QuestionDialog> {
     final question = widget.question;
     _prompt = TextEditingController(text: question?.prompt ?? '');
     _options = question == null
-        ? List.generate(4, (_) => TextEditingController())
+        ? List.generate(2, (_) => TextEditingController())
         : question.options.map((option) => TextEditingController(text: option.text)).toList();
     _correct = question == null ? 0 : (question.correctOptionIndex ?? 0).clamp(0, _options.length - 1).toInt();
   }
@@ -882,6 +873,7 @@ class _QuestionDialogState extends State<_QuestionDialog> {
 
   Future<void> _save() async {
     if (_prompt.text.trim().isEmpty ||
+        _options.length < 2 || _options.length > 4 ||
         _options.any((option) => option.text.trim().isEmpty)) {
       return;
     }
@@ -966,6 +958,33 @@ class _QuestionDialogState extends State<_QuestionDialog> {
                       ),
                     ),
                   ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    TextButton.icon(
+                      onPressed: _saving || _options.length <= 2 ? null : () {
+                        setState(() {
+                          _options.removeLast().dispose();
+                          if (_correct >= _options.length) _correct = _options.length - 1;
+                        });
+                      },
+                      icon: const Icon(Icons.remove),
+                      label: const Text('Remover alternativa'),
+                    ),
+                    const Spacer(),
+                    TextButton.icon(
+                      onPressed: _saving || _options.length >= 4 ? null : () {
+                        setState(() => _options.add(TextEditingController()));
+                      },
+                      icon: const Icon(Icons.add),
+                      label: const Text('Adicionar alternativa'),
+                    ),
+                  ],
+                ),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text('${_options.length} de 4 alternativas'),
                 ),
               ],
             ),
