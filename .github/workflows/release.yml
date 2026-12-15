@@ -27,6 +27,9 @@ jobs:
           channel: stable
           cache: true
 
+      - name: Generate Linux desktop runner
+        run: flutter create --platforms=linux .
+
       - name: Enable Linux desktop
         run: flutter config --enable-linux-desktop
 
@@ -61,6 +64,9 @@ jobs:
         with:
           channel: stable
           cache: true
+
+      - name: Generate Windows desktop runner
+        run: flutter create --platforms=windows .
 
       - name: Enable Windows desktop
         run: flutter config --enable-windows-desktop
