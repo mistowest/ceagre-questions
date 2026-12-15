@@ -127,6 +127,11 @@ class AppDatabase {
     required List<String> options,
     required int correctIndex,
   }) async {
+    if (options.length < 2 || options.length > 4 ||
+        options.any((option) => option.trim().isEmpty) ||
+        correctIndex < 0 || correctIndex >= options.length) {
+      throw ArgumentError('Cada pergunta deve ter de 2 a 4 alternativas preenchidas e uma correta.');
+    }
     await _db.transaction((txn) async {
       final quizzes = await txn.query(
         'questionnaires',
