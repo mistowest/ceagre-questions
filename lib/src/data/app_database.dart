@@ -136,14 +136,6 @@ class AppDatabase {
       if (quizzes.isEmpty) {
         throw StateError('Nenhum questionário ativo foi encontrado.');
       }
-      final current = await txn.query(
-        'questions',
-        where: 'questionnaire_id = ?',
-        whereArgs: [quizzes.first['id']],
-      );
-      if (current.length >= 4) {
-        throw StateError('O questionário pode ter no máximo 4 perguntas.');
-      }
       final questionId = await txn.insert('questions', {
         'questionnaire_id': quizzes.first['id'],
         'prompt': prompt.trim(),
@@ -215,6 +207,9 @@ class AppDatabase {
     required List<String> options,
     required int correctIndex,
   }) async {
+    if (options.length < 2 || options.length > 4 || options.any((option) => option.trim().isEmpty) || correctIndex < 0 || correctIndex >= options.length) {
+      throw ArgumentError('Cada pergunta deve ter de 2 a 4 alternativas preenchidas e uma correta.');
+    }
     await _db.transaction((txn) async {
       final active = await txn.query(
         'questionnaires',
@@ -281,9 +276,6 @@ class AppDatabase {
         where: 'questionnaire_id = ?',
         whereArgs: [quizzes.first['id']],
       );
-      if (count.length <= 2) {
-        throw StateError('O questionário precisa manter pelo menos 2 perguntas.');
-      }
       final original = await txn.query(
         'questions',
         columns: ['position'],
@@ -353,8 +345,8 @@ class AppDatabase {
     }
     final title = questionnaire['title'];
     final rawQuestions = questionnaire['questions'];
-    if (title is! String || title.trim().isEmpty || rawQuestions is! List || rawQuestions.length < 2 || rawQuestions.length > 4) {
-      throw const FormatException('O questionário precisa ter título e entre 2 e 4 perguntas.');
+    if (title is! String || title.trim().isEmpty || rawQuestions is! List || rawQuestions.isEmpty) {
+      throw const FormatException('O questionário precisa ter título e pelo menos uma pergunta.');
     }
     final parsed = <Map<String, Object?>>[];
     for (var index = 0; index < rawQuestions.length; index++) {
@@ -364,7 +356,7 @@ class AppDatabase {
       }
       final prompt = item['prompt'];
       final rawOptions = item['options'];
-      if (prompt is! String || prompt.trim().isEmpty || rawOptions is! List || rawOptions.length < 2 || rawOptions.length > 8) {
+      if (prompt is! String || prompt.trim().isEmpty || rawOptions is! List || rawOptions.length < 2 || rawOptions.length > 4) {
         throw FormatException('Pergunta ${index + 1}: enunciado ou quantidade de alternativas inválida.');
       }
       final options = <Map<String, Object?>>[];
@@ -400,9 +392,6 @@ class AppDatabase {
             where: 'questionnaire_id = ?',
             whereArgs: [active.first['id']],
           );
-          if (current.length + parsed.length > 4) {
-            throw const FormatException('A importação ultrapassa o limite de 4 perguntas.');
-          }
         }
       }
       late final int quizId;
@@ -446,8 +435,8 @@ class AppDatabase {
         where: 'questionnaire_id = ?',
         whereArgs: [quizzes.first['id']],
       );
-      if (activeQuestions.length < 2 || activeQuestions.length > 4) {
-        throw StateError('O questionário precisa ter entre 2 e 4 perguntas para iniciar uma participação.');
+      if (activeQuestions.isEmpty) {
+        throw StateError('O questionário precisa ter pelo menos uma pergunta para iniciar uma participação.');
       }
       final now = DateTime.now().toIso8601String();
       final participantId = await txn.insert('participants', {
