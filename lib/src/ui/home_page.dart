@@ -366,11 +366,9 @@ class _WelcomeView extends StatelessWidget {
             child: const Text('Começar'),
           ),
           if (questionCount == 0)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: Text(
-                'Ainda não existem perguntas cadastradas.',
-              ),
+            const Padding(
+              padding: EdgeInsets.only(top: 12),
+              child: Text('Ainda não existem perguntas cadastradas.'),
             ),
         ],
       );
@@ -966,7 +964,9 @@ class _QuestionDialogState extends State<_QuestionDialog> {
                       onPressed: _saving || _options.length <= 2 ? null : () {
                         setState(() {
                           _options.removeLast().dispose();
-                          if (_correct >= _options.length) _correct = _options.length - 1;
+                          if (_correct >= _options.length) {
+                            _correct = _options.length - 1;
+                          }
                         });
                       },
                       icon: const Icon(Icons.remove),
