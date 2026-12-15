@@ -275,12 +275,6 @@ class AppDatabase {
       if (quizzes.isEmpty) {
         throw StateError('Nenhum questionário ativo foi encontrado.');
       }
-      final count = await txn.query(
-        'questions',
-        columns: ['id'],
-        where: 'questionnaire_id = ?',
-        whereArgs: [quizzes.first['id']],
-      );
       final original = await txn.query(
         'questions',
         columns: ['position'],
@@ -391,12 +385,6 @@ class AppDatabase {
           limit: 1,
         );
         if (active.isNotEmpty) {
-          final current = await txn.query(
-            'questions',
-            columns: ['id'],
-            where: 'questionnaire_id = ?',
-            whereArgs: [active.first['id']],
-          );
         }
       }
       late final int quizId;
